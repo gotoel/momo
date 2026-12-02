@@ -5,6 +5,14 @@
 # Downloads the latest release, installs it for the current user (no admin
 # needed, adds a Start menu entry and an uninstaller), and starts Momo.
 # Running it again updates Momo in place.
+#
+# Use a different sticker pack (anyone can publish one: a pack.json plus
+# images, see the README):
+#
+#   $env:MOMO_PACK = "https://stickers.example.com"; irm momo.kingsland.dev/install.ps1 | iex
+#
+# MOMO_PACK=default goes back to Momo's own stickers. Without MOMO_PACK the
+# current choice is kept, so updating never changes it.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -15,6 +23,24 @@
 
     if (-not [Environment]::Is64BitOperatingSystem) {
         throw 'Momo needs 64-bit Windows.'
+    }
+
+    # Sticker pack choice, saved where the app reads it (its data folder).
+    $config = Join-Path $env:APPDATA 'dev.kingsland.momo\config.json'
+    $pack = "$env:MOMO_PACK".Trim()
+    if ($pack -eq 'default') {
+        Remove-Item $config -ErrorAction SilentlyContinue
+        Write-Host "Using Momo's own stickers."
+    } elseif ($pack) {
+        if ($pack -notmatch '://') { $pack = "https://$pack" }
+        $pack = $pack.TrimEnd('/')
+        if ($pack -notmatch '^(https://\S+|http://(localhost|127\.0\.0\.1)([:/]\S*)?)$') {
+            throw "MOMO_PACK must be an https:// address (got '$pack')."
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path $config) | Out-Null
+        # WriteAllText = UTF-8 without a BOM (Windows PowerShell's Set-Content adds one).
+        [IO.File]::WriteAllText($config, (@{ packUrl = $pack } | ConvertTo-Json))
+        Write-Host "Using stickers from $pack"
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 

@@ -40,6 +40,49 @@ Stickers download on first launch and are kept on your computer, so she works
 offline. New stickers arrive automatically (Momo checks at launch and every
 few hours).
 
+## Your own stickers
+
+Momo follows the pack at `stickers.kingsland.dev` unless you point her at
+another one when installing:
+
+```powershell
+$env:MOMO_PACK = "https://stickers.example.com"; irm momo.kingsland.dev/install.ps1 | iex
+```
+
+```sh
+curl -fsSL momo.kingsland.dev/install.sh | MOMO_PACK=https://stickers.example.com sh
+```
+
+The choice is saved in `config.json` in Momo's data folder and kept when you
+update. `MOMO_PACK=default` switches back. Each pack gets its own download
+folder, so switching never mixes stickers.
+
+A pack is just static files on any HTTPS host:
+
+```
+pack.json
+images/<16-64 hex chars>.webp     (transparent cutouts, up to ~640 px)
+```
+
+```json
+{
+  "name": "My cats",
+  "filters": [
+    { "id": "momo", "label": "Momo", "tags": ["momo"] },
+    { "id": "friends", "label": "Friends of Momo", "tags": [] }
+  ],
+  "images": [
+    { "file": "images/3f9a1c0b7e2d4a51.webp", "tags": ["momo"] },
+    { "file": "images/c41d22e8a09b7f63.webp", "tags": ["cat"] }
+  ]
+}
+```
+
+A filter shows images carrying any of its `tags` (an empty list means all).
+Name images by their content hash so they can be cached forever; Momo
+re-downloads `pack.json` at launch and every 3 hours and fetches only new
+images. Sticker Studio's Publish produces exactly this.
+
 ## How it fits together
 
 ```

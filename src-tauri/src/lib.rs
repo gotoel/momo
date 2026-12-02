@@ -3,18 +3,31 @@ mod packs;
 use std::path::PathBuf;
 use tauri::{ipc::Response, AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
-/// Where the downloaded sticker pack is kept.
-fn pack_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("pack"))
+/// The pack URL this install uses and its local cache folder.
+fn pack_source(app: &AppHandle) -> Result<(String, PathBuf), String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let url = packs::configured_url(&data);
+    let dir = packs::cache_dir(&data, &url);
+    Ok((url, dir))
 }
 
-/// Download any new stickers from the published pack at `url`.
+/// Which sticker pack this install follows (set by the installer's MOMO_PACK).
 #[tauri::command]
-async fn sync_pack(app: AppHandle, url: String) -> Result<packs::SyncResult, String> {
-    let dir = pack_dir(&app)?;
+fn pack_url(app: AppHandle) -> Result<String, String> {
+    Ok(pack_source(&app)?.0)
+}
+
+/// Download any new stickers from this install's pack.
+#[tauri::command]
+async fn sync_pack(app: AppHandle) -> Result<packs::SyncResult, String> {
+    let (url, dir) = pack_source(&app)?;
     tauri::async_runtime::spawn_blocking(move || packs::sync(&dir, &url))
         .await
         .map_err(|e| e.to_string())?
+}
+
+fn pack_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(pack_source(app)?.1)
 }
 
 /// Read a file of the local pack (`pack.json` or `images/<hash>.webp`) as raw bytes.
@@ -106,7 +119,15 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![cursor_local, resize_window, mouse_down, sync_pack, read_pack_file, quit])
+        .invoke_handler(tauri::generate_handler![
+            cursor_local,
+            resize_window,
+            mouse_down,
+            pack_url,
+            sync_pack,
+            read_pack_file,
+            quit
+        ])
         .setup(|_app| {
             // Menu-bar only app: no Dock icon on macOS.
             #[cfg(target_os = "macos")]

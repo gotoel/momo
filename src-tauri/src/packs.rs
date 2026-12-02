@@ -15,6 +15,53 @@ use std::{
     time::Duration,
 };
 
+/// Where Momo's own stickers are published (Sticker Studio's Publish).
+pub const DEFAULT_PACK_URL: &str = "https://stickers.kingsland.dev";
+
+/// The pack this install uses: `packUrl` from `<app data>/config.json`, which
+/// the installer writes when given MOMO_PACK. Falls back to the default when
+/// the file is missing or the URL isn't acceptable.
+pub fn configured_url(data_dir: &Path) -> String {
+    fs::read(data_dir.join("config.json"))
+        .ok()
+        // Tolerate a UTF-8 byte-order mark (Windows editors like to add one).
+        .map(|b| b.strip_prefix(b"\xEF\xBB\xBF").map(<[u8]>::to_vec).unwrap_or(b))
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v["packUrl"].as_str().map(normalize_url))
+        .filter(|u| acceptable_url(u))
+        .unwrap_or_else(|| DEFAULT_PACK_URL.to_string())
+}
+
+/// "stickers.example.com/" -> "https://stickers.example.com"
+pub fn normalize_url(u: &str) -> String {
+    let u = u.trim().trim_end_matches('/');
+    if u.contains("://") {
+        u.to_string()
+    } else {
+        format!("https://{u}")
+    }
+}
+
+/// HTTPS only, except plain HTTP to this machine for testing a pack locally.
+pub fn acceptable_url(u: &str) -> bool {
+    let local = ["http://localhost", "http://127.0.0.1"]
+        .iter()
+        .any(|p| u == *p || u.starts_with(&format!("{p}:")) || u.starts_with(&format!("{p}/")));
+    (u.starts_with("https://") && u.len() > "https://".len()) || local
+}
+
+/// One cache folder per pack URL, so switching packs never mixes stickers.
+pub fn cache_dir(data_dir: &Path, url: &str) -> PathBuf {
+    let name: String = url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' })
+        .take(100)
+        .collect();
+    data_dir.join("packs").join(name)
+}
+
 const MAX_PACK_BYTES: u64 = 4 << 20;
 const MAX_IMAGE_BYTES: u64 = 8 << 20;
 
@@ -115,7 +162,48 @@ pub fn sync(dir: &Path, base_url: &str) -> Result<SyncResult, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_rel_path;
+    use super::*;
+
+    #[test]
+    fn pack_urls() {
+        assert_eq!(normalize_url("stickers.example.com/"), "https://stickers.example.com");
+        assert_eq!(normalize_url(" https://a.b/packs/ "), "https://a.b/packs");
+        assert!(acceptable_url("https://a.b"));
+        assert!(acceptable_url("http://localhost:8080"));
+        assert!(acceptable_url("http://127.0.0.1/p"));
+        assert!(!acceptable_url("http://example.com"));
+        assert!(!acceptable_url("http://localhost.evil.com"));
+        assert!(!acceptable_url("file:///etc"));
+        assert!(!acceptable_url("https://"));
+    }
+
+    #[test]
+    fn config_json_with_bom_and_fallbacks() {
+        let dir = std::env::temp_dir().join(format!("momo-cfg-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+
+        assert_eq!(configured_url(&dir), DEFAULT_PACK_URL); // no file
+        fs::write(&cfg, b"\xEF\xBB\xBF{ \"packUrl\": \"cats.example.com/\" }").unwrap();
+        assert_eq!(configured_url(&dir), "https://cats.example.com");
+        fs::write(&cfg, b"{ \"packUrl\": \"http://evil.com\" }").unwrap();
+        assert_eq!(configured_url(&dir), DEFAULT_PACK_URL); // rejected -> default
+        fs::write(&cfg, b"not json").unwrap();
+        assert_eq!(configured_url(&dir), DEFAULT_PACK_URL);
+
+        fs::remove_file(&cfg).unwrap();
+        fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn cache_dirs_are_per_url_and_safe() {
+        let d = Path::new("data");
+        let a = cache_dir(d, "https://stickers.kingsland.dev");
+        assert_eq!(a, d.join("packs").join("stickers.kingsland.dev"));
+        let b = cache_dir(d, "https://x.com/../../etc");
+        assert_eq!(b.parent().unwrap(), d.join("packs"));
+        assert_ne!(a, b);
+    }
 
     #[test]
     fn only_pack_files_are_allowed() {

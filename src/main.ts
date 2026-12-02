@@ -532,8 +532,8 @@ async function buildMenu() {
 
 // ---------- sticker pack: downloaded, with a built-in fallback ----------
 
-/** Where Sticker Studio publishes the pack. */
-const PACK_URL = "https://stickers.kingsland.dev";
+// Which pack to follow is decided in Rust: stickers.kingsland.dev unless the
+// installer was given MOMO_PACK (saved in config.json next to the app data).
 const SYNC_EVERY_MS = 3 * 60 * 60 * 1000;
 
 const downloaded = downloadedPack((path) => invoke<ArrayBuffer>("read_pack_file", { path }));
@@ -554,9 +554,7 @@ async function usePack(source: PackSource): Promise<boolean> {
  */
 async function syncPack() {
   try {
-    const r = await invoke<{ changed: boolean; images: number; downloaded: number }>("sync_pack", {
-      url: PACK_URL,
-    });
+    const r = await invoke<{ changed: boolean; images: number; downloaded: number }>("sync_pack");
     if (r.changed || sticker.sourceName !== "downloaded") {
       const firstDownload = sticker.sourceName !== "downloaded";
       if (await usePack(downloaded)) {
@@ -564,7 +562,8 @@ async function syncPack() {
         sticker.startAt(settings.last);
         // Replacing the placeholder cats: show Momo now rather than at the next pop.
         if (firstDownload) await sticker.showCurrent();
-        console.info(`sticker pack updated: ${r.images} stickers (${r.downloaded} new)`);
+        const from = await invoke<string>("pack_url").catch(() => "?");
+        console.info(`sticker pack from ${from}: ${r.images} stickers (${r.downloaded} new)`);
       }
     }
   } catch (e) {

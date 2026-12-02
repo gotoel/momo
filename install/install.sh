@@ -7,6 +7,14 @@
 # and starts Momo. Running it again updates Momo in place.
 #   macOS: ~/Applications/Momo.app
 #   Linux: ~/.local/share/momo/Momo.AppImage, plus an app-menu entry
+#
+# Use a different sticker pack (anyone can publish one: a pack.json plus
+# images, see the README):
+#
+#   curl -fsSL momo.kingsland.dev/install.sh | MOMO_PACK=https://stickers.example.com sh
+#
+# MOMO_PACK=default goes back to Momo's own stickers. Without MOMO_PACK the
+# current choice is kept, so updating never changes it.
 set -eu
 
 REPO=gotoel/momo
@@ -19,6 +27,26 @@ fail() {
 }
 need() { command -v "$1" >/dev/null 2>&1 || fail "this installer needs '$1'"; }
 
+# Sticker pack choice, saved where the app reads it (its data folder).
+set_pack() {
+	conf_dir=$1
+	pack=$(printf '%s' "${MOMO_PACK:-}" | tr -d '[:space:]')
+	[ -n "$pack" ] || return 0
+	if [ "$pack" = default ]; then
+		rm -f "$conf_dir/config.json"
+		say "Using Momo's own stickers."
+		return 0
+	fi
+	case "$pack" in *://*) ;; *) pack="https://$pack" ;; esac
+	pack=${pack%/}
+	# https, or http to this machine for testing; no quotes or backslashes.
+	printf '%s' "$pack" | grep -Eq '^(https://[^"\\]+|http://(localhost|127\.0\.0\.1)([:/][^"\\]*)?)$' ||
+		fail "MOMO_PACK must be an https:// address (got '$pack')"
+	mkdir -p "$conf_dir"
+	printf '{ "packUrl": "%s" }\n' "$pack" >"$conf_dir/config.json"
+	say "Using stickers from $pack"
+}
+
 need curl
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -26,6 +54,7 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 case "$(uname -s)" in
 Darwin)
 	need tar
+	set_pack "$HOME/Library/Application Support/dev.kingsland.momo"
 	say "Downloading Momo for macOS..."
 	curl -fSL --progress-bar "$BASE/momo-macos-universal.tar.gz" -o "$tmp/momo.tar.gz"
 	tar -xzf "$tmp/momo.tar.gz" -C "$tmp"
@@ -51,6 +80,7 @@ Linux)
 	data="${XDG_DATA_HOME:-$HOME/.local/share}"
 	dir="$data/momo"
 	mkdir -p "$dir" "$data/applications"
+	set_pack "$data/dev.kingsland.momo"
 
 	say "Downloading Momo for Linux..."
 	curl -fSL --progress-bar "$BASE/momo-linux-x86_64.AppImage" -o "$tmp/Momo.AppImage"
