@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sticker Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Library -->
+    <section id="library">
+      <header class="bar">
+        <h1>Sticker Studio</h1>
+        <span id="counts" class="muted"></span>
+        <span id="upload-status" class="muted"></span>
+        <input id="search" type="search" placeholder="Search labels, tags, ids" />
+        <div class="seg" id="state-filter">
+          <button data-state="all" class="on">All</button>
+          <button data-state="on">On</button>
+          <button data-state="off">Off</button>
+          <button data-state="edited">Edited</button>
+        </div>
+        <button id="add-photos" title="Or drop photos anywhere, or paste one">Add photos</button>
+        <span class="publish">
+          <span id="publish-status" class="muted"></span>
+          <button id="publish" class="primary">Publish</button>
+        </span>
+        <input id="file-input" type="file" accept="image/*" multiple hidden />
+      </header>
+      <div id="drop-overlay" hidden><span>Drop photos to make stickers</span></div>
+      <nav id="tag-filter" class="tags-row"></nav>
+      <div id="bulk" class="bulk" hidden>
+        <strong id="bulk-count"></strong>
+        <button data-bulk="on">Turn on</button>
+        <button data-bulk="off">Turn off</button>
+        <span class="sep"></span>
+        <input id="bulk-tag" placeholder="tag" list="tag-list" />
+        <button data-bulk="add">Add tag</button>
+        <button data-bulk="remove">Remove tag</button>
+        <span class="sep"></span>
+        <button data-bulk="clear" class="ghost">Clear selection</button>
+      </div>
+      <main id="grid" class="grid"></main>
+      <datalist id="tag-list"></datalist>
+    </section>
+
+    <!-- Editor -->
+    <section id="editor" hidden>
+      <div class="stage" id="stage">
+        <canvas id="view"></canvas>
+      </div>
+      <aside class="panel">
+        <div class="panel-head">
+          <button id="ed-back" class="ghost" title="Back to library (Esc)">Library</button>
+          <span id="ed-key" class="key"></span>
+          <span class="spacer"></span>
+          <button id="ed-prev" class="ghost" title="Previous (,)">Prev</button>
+          <button id="ed-next" class="ghost" title="Next (.)">Next</button>
+        </div>
+
+        <h2>Brush</h2>
+        <div class="seg wide" id="tool">
+          <button data-tool="erase" class="on" title="E">Erase</button>
+          <button data-tool="restore" title="R">Restore</button>
+        </div>
+        <label class="slider">Size <input id="brush-size" type="range" min="2" max="300" value="40" /><output id="brush-size-out"></output></label>
+        <label class="slider">Softness <input id="brush-soft" type="range" min="0" max="100" value="40" /><output id="brush-soft-out"></output></label>
+
+        <h2>View</h2>
+        <label class="check"><input id="show-source" type="checkbox" checked /> Show full photo underneath (O)</label>
+        <p class="hint" id="no-source-hint" hidden>No original photo for this one, so Restore can only bring back what the first cut kept.</p>
+
+        <h2>Clean edges</h2>
+        <label class="slider">Faint below <input id="faint" type="range" min="0" max="250" value="90" /><output id="faint-out"></output></label>
+        <div class="row">
+          <button id="op-faint">Drop faint pixels</button>
+          <button id="op-main">Keep main shape</button>
+        </div>
+        <div class="row">
+          <button id="op-shrink">Shrink edge 1px</button>
+          <button id="op-grow">Grow edge 1px</button>
+        </div>
+
+        <h2>History</h2>
+        <div class="row">
+          <button id="ed-undo" title="Ctrl+Z">Undo</button>
+          <button id="ed-redo" title="Ctrl+Shift+Z">Redo</button>
+          <button id="ed-reset" class="ghost" title="Back to gBot's automatic cut">Reset to auto cut</button>
+        </div>
+
+        <div class="save-row">
+          <span id="ed-status" class="muted"></span>
+          <button id="ed-save" class="primary" title="Ctrl+S">Save</button>
+        </div>
+        <p class="keys muted">Scroll to zoom · Space or middle-drag to pan · [ ] size</p>
+      </aside>
+    </section>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

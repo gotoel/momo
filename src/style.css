@@ -1,0 +1,80 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#lift {
+  width: 100%;
+  height: 100%;
+  /* Resting: stuck flat, tight shadow. */
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+  transform-origin: 50% 35%; /* held near the top, so the bottom swings */
+  transition: filter 160ms ease-out;
+  will-change: transform, filter;
+}
+
+/* Picked up: off the surface, so the shadow falls further and softens. */
+#lift.lifted {
+  filter: drop-shadow(0 40px 28px rgba(0, 0, 0, 0.24));
+  transition-duration: 160ms;
+}
+
+#sticker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  will-change: transform;
+}
+
+#lift.lifted #sticker {
+  cursor: grabbing;
+}
+
+/* Resize grip: hidden until the sticker is hovered. */
+#grip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 120ms;
+  touch-action: none;
+}
+
+/* Two short diagonal strokes, the usual resize mark. */
+#grip::before,
+#grip::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  background: #555;
+  border-radius: 1px;
+  transform: rotate(-45deg);
+}
+#grip::before {
+  width: 9px;
+  left: 6px;
+  top: 10px;
+}
+#grip::after {
+  width: 4px;
+  left: 10px;
+  top: 12px;
+}
+
+body:hover #grip,
+body.resizing #grip {
+  opacity: 0.95;
+}

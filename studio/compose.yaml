@@ -1,0 +1,45 @@
+# Sticker Studio, reachable only over Tailscale.
+#
+# The studio's port is published only on the host's Tailscale address
+# (STUDIO_BIND), so it isn't reachable from the LAN or the internet. The cutter
+# (rembg) publishes nothing; only the studio can reach it.
+#
+# Settings for your machines go in .env next to this file (see .env.example).
+#
+#   docker compose up -d --build
+services:
+  studio:
+    build: .
+    container_name: sticker-studio
+    ports:
+      - "${STUDIO_BIND:?set STUDIO_BIND in .env to this host's Tailscale IP}:8787:8787"
+    environment:
+      - REMBG_URL=http://rembg:7000
+      - REMBG_MODEL=${REMBG_MODEL:-u2net} # same model gBot's .sticker uses
+      # Publishing: SFTP upload to a jailed `stickers` user on the web host
+      # (key + pinned host key in ./data/publish), served at PUBLIC_URL.
+      # Leave PUBLISH_TARGET empty to turn publishing off.
+      - PUBLISH_TARGET=${PUBLISH_TARGET:-}
+      - PUBLIC_URL=${PUBLIC_URL:-https://stickers.kingsland.dev}
+    volumes:
+      - ${STUDIO_DATA_DIR:-./data}:/data:Z # :Z relabels for SELinux hosts
+    depends_on:
+      - rembg
+    restart: unless-stopped
+
+  # Background removal. u2net needs ~1.4 GB while cutting; BiRefNet models
+  # need far more memory than a small home server usually has free.
+  rembg:
+    image: danielgatis/rembg:latest
+    container_name: sticker-rembg
+    command: ["s", "--no-ui", "--max-sessions", "1"]
+    environment:
+      - OMP_NUM_THREADS=4
+    volumes:
+      - rembg-models:/root/.rembg
+    mem_limit: 2500m
+    restart: unless-stopped
+
+volumes:
+  rembg-models:
+    name: rembg-models # reuses models already downloaded on this host

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Momo</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- #lift carries the shadow and the pick-up/stick-down motion; the canvas
+         inside does the pop animation, so the two never fight over transform. -->
+    <div id="lift"><canvas id="sticker"></canvas></div>
+    <div id="grip" title="Drag to resize"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

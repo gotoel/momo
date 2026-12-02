@@ -1,0 +1,16 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
+
+# Sticker Studio
+studio/data/
+studio/*.exe
+studio/.env
+# Sticker images are published from the studio, never committed.
+public/packs/*
+!public/packs/placeholder/
+
+# Python
+__pycache__/

@@ -1,0 +1,12 @@
+{
+  "name": "Placeholder cats",
+  "filters": [
+    { "id": "momo", "label": "Momo", "tags": ["momo"] },
+    { "id": "friends", "label": "Friends of Momo", "tags": [] }
+  ],
+  "images": [
+    { "file": "sit.svg", "tags": ["momo"] },
+    { "file": "loaf.svg", "tags": ["momo"] },
+    { "file": "wave.svg", "tags": ["momo"] }
+  ]
+}
